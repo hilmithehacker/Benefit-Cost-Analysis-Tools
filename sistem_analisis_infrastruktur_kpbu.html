@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="id" class="antialiased">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BCA Engine - Sistem Evaluasi Proyek & Skema Pembiayaan Infrastruktur</title>
+
+    <!-- Core Libraries -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Analytics & Export Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        theme: {
+                            lighthouse: '#F3F4F4',
+                            cloud: '#E5EAE6',
+                            cocoon: '#DEDBCC',
+                            ivy: '#416858',
+                            ace: '#F1FF58',
+                            tealspill: '#032425'
+                        },
+                        slate: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            200: '#e2e8f0',
+                            300: '#cbd5e1',
+                            400: '#94a3b8',
+                            500: '#64748b',
+                            600: '#475569',
+                            700: '#334155',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+        body { 
+            background-color: #F3F4F4; 
+            color: #032425; 
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .flat-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+        }
+
+        .input-number {
+            -moz-appearance: textfield;
+        }
+
+        .input-number::-webkit-outer-spin-button,
+        .input-number::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+        }
+
+        th,
+        td {
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #e2e8f0;
+            padding: 0.375rem 0.5rem;
+            text-align: left;
+            font-size: 11px;
+        }
+
+        th {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #312e81; /* indigo-900 */
+            padding: 10px 12px;
+            text-align: center;
+            border-bottom: 2px solid #c7d2fe; /* indigo-200 */
+            background-color: #eef2ff; /* indigo-50 */
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        /* Clean Spreadsheet Style Cell Inputs */
+        td input,
+        td select {
+            width: 100%;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            padding: 0.125rem 0.25rem;
+            font-family: inherit;
+            font-size: 11px;
+            transition: all 0.1s ease-in-out;
+            color: #334155;
+            text-align: inherit;
+        }
+
+        td input:hover,
+        td select:hover {
+            background-color: #f1f5f9;
+            box-shadow: inset 0 0 0 1px #cbd5e1;
+            border-radius: 0.125rem;
+        }
+
+        td input:focus,
+        td select:focus {
+            outline: none;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 2px #4f46e5;
+            border-radius: 0.125rem;
+        }
+
+        /* Sticky columns configuration for compact variables tables */
+        .col-sticky-1 {
+            position: sticky;
+            left: 0;
+            background-color: #ffffff !important;
+            z-index: 5;
+            border-right: 1px solid #e2e8f0;
+        }
+
+        .col-sticky-2 {
+            position: sticky;
+            left: 90px;
+            background-color: #ffffff !important;
+            z-index: 5;
+            border-right: 2px solid #cbd5e1;
+        }
+
+        .col-sticky-benefit {
+            position: sticky;
+            left: 0;
+            background-color: #ffffff !important;
+            z-index: 5;
+            border-right: 2px solid #cbd5e1;
+        }
+
+        th.col-sticky-1,
+        th.col-sticky-2,
+        th.col-sticky-benefit {
+            z-index: 15;
+            background-color: #f8fafc !important;
+        }
+
+        .cell-number {
+            text-align: right;
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .matrix-dot-pulse {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .no-break-inside {
+            page-break-inside: avoid;
+        }
+
+        /* Modern Slim Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 5px;
+            width: 5px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        @media print {
+            body {
+                background-color: #fff;
+                color: #000;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .print-only {
+                display: block !important;
+            }
+
+            .flat-card {
+                border: none;
+                box-shadow: none;
+                background: #fff;
+            }
+
+            canvas {
+                max-width: 100%;
+                height: auto !important;
+            }
+
+            .page-break {
+                page-break-before: always;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        const calculateDF = (rate, year) => 1 / Math.pow(1 + rate, year);
+
+        const calculateIRR = (cashFlows, guess = 0.1) => {
+            const maxTries = 1000;
+            let rate = guess;
+            const hasPositive = cashFlows.some(cf => cf > 0);
+            const hasNegative = cashFlows.some(cf => cf < 0);
+            if (!hasPositive || !hasNegative) return null;
+
+            for (let i = 0; i < maxTries; i++) {
+                let npv = 0, npvDerivative = 0;
+                for (let t = 0; t < cashFlows.length; t++) {
+                    const cf = cashFlows[t];
+                    npv += cf / Math.pow(1 + rate, t);
+                    if (t > 0) npvDerivative -= (t * cf) / Math.pow(1 + rate, t + 1);
+                }
+                if (Math.abs(npvDerivative) < 1e-10) return rate;
+                const nextRate = rate - (npv / npvDerivative);
+                if (Math.abs(nextRate - rate) < 1e-7) return nextRate;
+                rate = nextRate;
+            }
+            return rate;
+        };
+
+        const formatIDR = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value || 0);
+        const formatNum = (value, decimals = 2) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value || 0);
+
+        const getInitialState = () => {
+            const saved = localStorage.getItem('bca_pro_state');
+            if (saved) {
+                try { return JSON.parse(saved); } catch (e) { console.error('Corrupted state', e); }
+            }
+            return {
+                projectName: "Sistem Transit Massal (BRT) Terpadu",
+                discountRate: 8.0,
+                projectYears: 15,
+                capexLow: 50,   // Dalam Miliar Rp
+                capexHigh: 200, // Dalam Miliar Rp
+                finCosts: [
+                    { id: 1, tahap: 'Pra-Konstruksi', kegiatan: 'DED & Studi Kelayakan', indikator: 'Dokumen', detail: 'Perencanaan', tujuan: 'Konsultan', satuan: 'Paket', biayaSatuan: 500000000, frekuensi: 1, sumber: 'APBD', years: { 0: 500000000 } },
+                    { id: 2, tahap: 'Konstruksi', kegiatan: 'Pengadaan Armada & Halte', indikator: 'Operasional', detail: 'Fisik', tujuan: 'CAPEX', satuan: 'Unit', biayaSatuan: 2000000000, frekuensi: 10, sumber: 'Pihak Ketiga', years: { 1: 10000000000, 2: 10000000000 } },
+                    { id: 3, tahap: 'Pasca-Konstruksi', kegiatan: 'O&M Armada', indikator: 'Service Level', detail: 'Rutin', tujuan: 'OPEX', satuan: 'Tahun', biayaSatuan: 1500000000, frekuensi: 1, sumber: 'Operator', years: { 3: 1500000000, 4: 1500000000, 5: 1500000000, 6: 1500000000, 7: 1500000000, 8: 1500000000, 9: 1500000000, 10: 1500000000, 11: 1500000000, 12: 1500000000, 13: 1500000000, 14: 1500000000, 15: 1500000000 } }
+                ],
+                finBenefits: [
+                    { id: 1, kegiatan: 'Pendapatan Tiket (Farebox)', indikator: 'Penumpang', asumsi: '1000 pax/hari', satuan: 'Tahun', biayaSatuan: 4000000000, frekuensi: 1, sumber: 'Masyarakat', years: { 3: 4000000000, 4: 4500000000, 5: 5000000000, 6: 5500000000, 7: 6000000000, 8: 6500000000, 9: 7000000000, 10: 7500000000, 11: 8000000000, 12: 8500000000, 13: 9000000000, 14: 9500000000, 15: 10000000000 } },
+                    { id: 2, kegiatan: 'Pendapatan Iklan (Non-Farebox)', indikator: 'Space', asumsi: 'Halte & Bus', satuan: 'Tahun', biayaSatuan: 800000000, frekuensi: 1, sumber: 'Swasta', years: { 3: 800000000, 4: 850000000, 5: 900000000, 6: 950000000, 7: 1000000000, 8: 1050000000, 9: 1100000000, 10: 1150000000, 11: 1200000000, 12: 1250000000, 13: 1300000000, 14: 1350000000, 15: 1400000000 } }
+                ],
+                econCosts: [
+                    { id: 1, tahap: 'Konstruksi', kegiatan: 'Kemacetan masa konstruksi', indikator: 'Waktu tempuh naik', detail: 'Disrupsi lalu lintas', tujuan: 'Eksternalitas', satuan: 'Tahun', biayaSatuan: 500000000, frekuensi: 1, sumber: 'Masyarakat', years: { 1: 500000000, 2: 500000000 } }
+                ],
+                econBenefits: [
+                    { id: 1, kegiatan: 'Penghematan BOK (Vehicle Operating Cost)', indikator: 'BBM turun', asumsi: 'Mode shift', satuan: 'Tahun', biayaSatuan: 2000000000, frekuensi: 1, sumber: 'Ekonomi Area', years: { 3: 2000000000, 4: 2100000000, 5: 2200000000, 6: 2300000000, 7: 2400000000, 8: 2500000000, 9: 2600000000, 10: 2700000000, 11: 2800000000, 12: 2900000000, 13: 3000000000, 14: 3100000000, 15: 3200000000 } },
+                    { id: 2, kegiatan: 'Reduksi Emisi Karbon', indikator: 'Kualitas Udara', asumsi: 'Valuasi karbon', satuan: 'Tahun', biayaSatuan: 500000000, frekuensi: 1, sumber: 'Lingkungan', years: { 3: 500000000, 4: 500000000, 5: 500000000, 6: 500000000, 7: 500000000, 8: 500000000, 9: 500000000, 10: 500000000, 11: 500000000, 12: 500000000, 13: 500000000, 14: 500000000, 15: 500000000 } }
+                ]
+            };
+        };
+
+        function App() {
+            const [state, setState] = useState(getInitialState);
+            const [activeTab, setActiveTab] = useState('dashboard'); // dashboard, input, report
+            const [activeInputSubTab, setActiveInputSubTab] = useState('finCosts'); // finCosts, finBenefits, econCosts, econBenefits
+            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+            const chartRefs = { cf: useRef(null), composition: useRef(null) };
+            const chartInstances = useRef({});
+            const reportRef = useRef(null);
+
+            useEffect(() => { localStorage.setItem('bca_pro_state', JSON.stringify(state)); }, [state]);
+
+            const updateState = (key, value) => setState(prev => ({ ...prev, [key]: value }));
+            const yearArray = useMemo(() => Array.from({ length: state.projectYears + 1 }, (_, i) => i), [state.projectYears]);
+
+            const handleGridChange = (datasetKey, id, field, value) => setState(prev => ({ ...prev, [datasetKey]: prev[datasetKey].map(row => row.id === id ? { ...row, [field]: value } : row) }));
+            const handleGridYearChange = (datasetKey, id, year, value) => setState(prev => ({ ...prev, [datasetKey]: prev[datasetKey].map(row => row.id === id ? { ...row, years: { ...row.years, [year]: parseFloat(value) || 0 } } : row) }));
+
+            const addGridRow = (datasetKey, isCost) => {
+                setState(prev => {
+                    const ds = prev[datasetKey];
+                    const newId = ds.length > 0 ? Math.max(...ds.map(r => r.id)) + 1 : 1;
+                    const newRow = isCost ? { id: newId, tahap: 'Konstruksi', kegiatan: '', indikator: '', detail: '', tujuan: '', satuan: '', biayaSatuan: 0, frekuensi: 0, sumber: '', years: {} } : { id: newId, kegiatan: '', indikator: '', asumsi: '', satuan: '', biayaSatuan: 0, frekuensi: 0, sumber: '', years: {} };
+                    return { ...prev, [datasetKey]: [...ds, newRow] };
+                });
+            };
+            const removeGridRow = (datasetKey, id) => setState(prev => ({ ...prev, [datasetKey]: prev[datasetKey].filter(row => row.id !== id) }));
+
+            const runAnalysis = (costs, benefits, costMultiplier = 1, benefitMultiplier = 1) => {
+                let totalPvCost = 0, totalPvBenefit = 0, cumulativeCF = 0, paybackPeriod = null, cumulativeDf = 0;
+                const r = state.discountRate / 100;
+                const rawCashFlows = [], chartLabels = [], chartNetCF = [], chartCumCF = [], costStreams = [], benStreams = [];
+
+                const rows = yearArray.map((year, index) => {
+                    let annualCost = 0, annualBenefit = 0;
+                    costs.forEach(c => { annualCost += (c.years[year] || 0); });
+                    benefits.forEach(b => { annualBenefit += (b.years[year] || 0); });
+
+                    annualCost *= costMultiplier;
+                    annualBenefit *= benefitMultiplier;
+
+                    const df = calculateDF(r, year);
+
+                    if (year > 0) cumulativeDf += df;
+                    else cumulativeDf = df;
+
+                    const pvCost = annualCost * df;
+                    const pvBenefit = annualBenefit * df;
+                    const netCF = annualBenefit - annualCost;
+                    const pvNetCF = pvBenefit - pvCost;
+
+                    totalPvCost += pvCost;
+                    totalPvBenefit += pvBenefit;
+
+                    const prevCumulative = cumulativeCF;
+                    cumulativeCF += netCF;
+
+                    if (paybackPeriod === null && cumulativeCF >= 0) {
+                        if (index > 0 && prevCumulative < 0 && netCF > 0) paybackPeriod = (index - 1) + Math.abs(prevCumulative) / netCF;
+                        else if (index === 0 && annualBenefit >= annualCost) paybackPeriod = 0;
+                    }
+
+                    rawCashFlows.push(netCF);
+                    chartLabels.push(`T${year}`);
+                    chartNetCF.push(netCF);
+                    chartCumCF.push(cumulativeCF);
+                    costStreams.push(annualCost);
+                    benStreams.push(annualBenefit);
+
+                    return { year, annualCost, annualBenefit, df, cumulativeDf, pvCost, pvBenefit, netCF, pvNetCF, cumulativeCF };
+                });
+
+                const npv = totalPvBenefit - totalPvCost;
+                const bcr = totalPvCost > 0 ? (totalPvBenefit / totalPvCost) : 0;
+                const irr = calculateIRR(rawCashFlows);
+
+                return { rows, totalPvCost, totalPvBenefit, npv, bcr, irr, paybackPeriod, rawCashFlows, chartData: { chartLabels, chartNetCF, chartCumCF, costStreams, benStreams } };
+            };
+
+            const analysis = useMemo(() => {
+                const fin = runAnalysis(state.finCosts, state.finBenefits);
+                const mergedCosts = [...state.finCosts, ...state.econCosts];
+                const mergedBenefits = [...state.finBenefits, ...state.econBenefits];
+                const econ = runAnalysis(mergedCosts, mergedBenefits);
+
+                let scheme = "Tidak Terdefinisi", reason = "", score = 0, model = "-";
+
+                const capexTotal = state.finCosts
+                    .filter(c => c.tahap === 'Pra-Konstruksi' || c.tahap === 'Konstruksi')
+                    .reduce((sum, c) => sum + Object.values(c.years).reduce((a, b) => a + b, 0), 0);
+
+                const limitLow = state.capexLow * 1000000000;
+                const limitHigh = state.capexHigh * 1000000000;
+
+                // Bappeda (2015) 3x3 coordinates logic
+                let matrixX = '50%';
+                let matrixY = '50%';
+
+                if (econ.npv < 0 && fin.npv < 0) {
+                    scheme = "Tolak / Redesain";
+                    reason = "Proyek tidak memiliki kelayakan komersial maupun manfaat sosial ekonomi makro.";
+                    score = 0;
+                } else if (fin.npv > 0) {
+                    // COMMERCIALLY FEASIBLE -> Col 3 (Right -> X: 83.3%)
+                    matrixX = '83.3%';
+                    score = 95;
+                    if (capexTotal >= limitHigh) {
+                        matrixY = '16.6%';
+                        scheme = "Investasi Swasta / PMA";
+                        reason = "Kelayakan komersial tinggi dengan kebutuhan modal masif (skala besar). Proyek optimal ditawarkan penuh kepada investasi swasta asing/domestik.";
+                        model = "BOO (Build-Own-Operate)";
+                    } else if (capexTotal >= limitLow) {
+                        matrixY = '50%';
+                        scheme = "Investasi Swasta / BUMD";
+                        reason = "Kelayakan komersial tercapai pada skala menengah. Dapat dieksekusi swasta atau joint venture bersama BUMD daerah.";
+                        model = "Joint Venture / BTO";
+                    } else {
+                        matrixY = '83.3%';
+                        scheme = "Investasi Pemerintah Daerah";
+                        reason = "Kelayakan komersial ada namun skala modal relatif kecil, lebih efisien jika didanai dan dieksekusi langsung oleh instansi pemerintah daerah.";
+                        model = "Pengadaan Langsung APBD";
+                    }
+                } else if (econ.npv > 0) {
+                    // ECONOMICALLY FEASIBLE ONLY -> Col 1/2 (Left/Middle)
+                    score = 75;
+                    if (capexTotal >= limitHigh) {
+                        matrixX = '16.6%';
+                        matrixY = '16.6%';
+                        scheme = "Pinjaman & Obligasi Daerah";
+                        reason = "Kelayakan ekonomi makro tercapai namun butuh modal masif dan tidak bankable bagi swasta. Membutuhkan instrumen utang publik seperti Obligasi Daerah.";
+                        model = "Municipal Bond / Pinjaman Bilateral";
+                    } else if (capexTotal >= limitLow) {
+                        matrixX = '50%';
+                        matrixY = '50%';
+                        scheme = "Kerjasama Pemerintah dan Swasta (KPBU)";
+                        reason = "Manfaat sosial tinggi pada skala pembiayaan menengah. Membutuhkan skema VGF (Viability Gap Funding) atau Availability Payment.";
+                        model = "BOT (Build-Operate-Transfer)";
+                    } else {
+                        matrixX = '33.3%';
+                        matrixY = '83.3%';
+                        scheme = "Hibah, Bantuan & CSR";
+                        reason = "Skala pembiayaan kecil dengan manfaat publik murni. Optimal menggunakan dana hibah atau CSR BUMN/Swasta.";
+                        model = "Grant / Corporate Social Responsibility";
+                    }
+                }
+
+                return {
+                    fin, econ,
+                    financing: { scheme, reason, score, model },
+                    matrix: { x: matrixX, y: matrixY, isFeasible: scheme !== "Tolak / Redesain" }
+                };
+            }, [state]);
+
+            // Effect to initialize/update Chart.js instances dynamically
+            useEffect(() => {
+                if (activeTab !== 'dashboard') return;
+
+                // 1. Cash Flow Trend Chart
+                const ctxCf = chartRefs.cf.current;
+                if (ctxCf) {
+                    if (chartInstances.current.cf) chartInstances.current.cf.destroy();
+
+                    chartInstances.current.cf = new Chart(ctxCf, {
+                        type: 'bar',
+                        data: {
+                            labels: analysis.econ.chartData.chartLabels,
+                            datasets: [
+                                {
+                                    type: 'line',
+                                    label: 'Kumulatif Arus Kas',
+                                    data: analysis.econ.chartData.chartCumCF,
+                                    borderColor: '#6366f1',
+                                    borderWidth: 3,
+                                    fill: true,
+                                    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+                                    tension: 0.3,
+                                    pointBackgroundColor: '#ffffff',
+                                    pointBorderColor: '#4f46e5',
+                                    pointBorderWidth: 2,
+                                    yAxisID: 'y1'
+                                },
+                                {
+                                    label: 'Arus Kas Bersih',
+                                    data: analysis.econ.chartData.chartNetCF,
+                                    backgroundColor: analysis.econ.chartData.chartNetCF.map(v => v >= 0 ? '#34d399' : '#fb7185'),
+                                    borderRadius: 6,
+                                    yAxisID: 'y'
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                    labels: { font: { family: 'Plus Jakarta Sans', size: 10 } }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    type: 'linear',
+                                    display: true,
+                                    position: 'left',
+                                    grid: { color: '#f1f5f9' },
+                                    ticks: { font: { family: 'Plus Jakarta Sans', size: 9 } }
+                                },
+                                y1: {
+                                    type: 'linear',
+                                    display: true,
+                                    position: 'right',
+                                    grid: { drawOnChartArea: false },
+                                    ticks: { font: { family: 'Plus Jakarta Sans', size: 9 } }
+                                },
+                                x: {
+                                    grid: { display: false },
+                                    ticks: { font: { family: 'Plus Jakarta Sans', size: 9 } }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // 2. Cost Composition Chart
+                const ctxComp = chartRefs.composition.current;
+                if (ctxComp) {
+                    if (chartInstances.current.composition) chartInstances.current.composition.destroy();
+
+                    let pre = 0, constr = 0, post = 0, econ = 0;
+                    state.finCosts.forEach(c => {
+                        let sum = Object.values(c.years).reduce((a, b) => a + b, 0);
+                        if (c.tahap === 'Pra-Konstruksi') pre += sum;
+                        else if (c.tahap === 'Konstruksi') constr += sum;
+                        else post += sum;
+                    });
+                    state.econCosts.forEach(c => {
+                        econ += Object.values(c.years).reduce((a, b) => a + b, 0);
+                    });
+
+                    chartInstances.current.composition = new Chart(ctxComp, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Pra-Konstruksi', 'Konstruksi', 'Pasca-Konstruksi', 'Biaya Ekonomi'],
+                            datasets: [{
+                                data: [pre, constr, post, econ],
+                                backgroundColor: ['#8b5cf6', '#f59e0b', '#10b981', '#ef4444'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: { boxWidth: 12, font: { family: 'Plus Jakarta Sans', size: 9 } }
+                                }
+                            },
+                            cutout: '65%'
+                        }
+                    });
+                }
+
+                return () => {
+                    if (chartInstances.current.cf) chartInstances.current.cf.destroy();
+                    if (chartInstances.current.composition) chartInstances.current.composition.destroy();
+                };
+            }, [activeTab, state, analysis]);
+
+            const exportToExcel = () => {
+                const wb = XLSX.utils.book_new();
+
+                const formatData = (dataset) => {
+                    const wsData = [["Tahap", "Kegiatan", "Indikator", "Satuan", "Biaya Satuan", "Frekuensi", "Total Dasar", "Sumber", ...yearArray.map(y => `Thn ${y}`)]];
+                    dataset.forEach(r => {
+                        const row = [r.tahap || '-', r.kegiatan, r.indikator, r.satuan, r.biayaSatuan, r.frekuensi, r.biayaSatuan * r.frekuensi, r.sumber];
+                        yearArray.forEach(y => row.push(r.years[y] || 0));
+                        wsData.push(row);
+                    });
+                    return XLSX.utils.aoa_to_sheet(wsData);
+                };
+
+                XLSX.utils.book_append_sheet(wb, formatData(state.finCosts), "Financial Costs");
+                XLSX.utils.book_append_sheet(wb, formatData(state.finBenefits), "Financial Benefits");
+                XLSX.utils.book_append_sheet(wb, formatData(state.econCosts), "Economic Costs");
+                XLSX.utils.book_append_sheet(wb, formatData(state.econBenefits), "Economic Benefits");
+
+                const getTableData = (anaObj) => {
+                    const arr = [["Tahun Ke-", "Cost (Rp)", "Benefit (Rp)", `DF (${state.discountRate}%)`, `DF (${state.discountRate}%) (P/A)`, "PV (Cost)", "PV (Benefit)", "Cash Flow", "Payback Period"]];
+                    anaObj.rows.forEach(r => {
+                        arr.push([r.year, r.annualCost, r.annualBenefit, r.df, r.cumulativeDf, r.pvCost, r.pvBenefit, r.netCF, r.cumulativeCF]);
+                    });
+                    return XLSX.utils.aoa_to_sheet(arr);
+                };
+
+                XLSX.utils.book_append_sheet(wb, getTableData(analysis.fin), "Tabel Finansial");
+                XLSX.utils.book_append_sheet(wb, getTableData(analysis.econ), "Tabel Ekonomi");
+
+                XLSX.writeFile(wb, `BCA_Matrix_${state.projectName.replace(/\s+/g, '_')}.xlsx`);
+            };
+
+            const exportToPDF = () => {
+                setActiveTab('report');
+                setTimeout(() => {
+                    const element = reportRef.current;
+                    const opt = { margin: 10, filename: `Laporan_BCA_${state.projectName.replace(/\s+/g, '_')}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } };
+                    html2pdf().set(opt).from(element).save();
+                }, 500);
+            };
+
+            const downloadChart = (refKey, name) => {
+                const canvas = chartRefs[refKey].current;
+                if (!canvas) return;
+                const url = canvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${name}.png`;
+                a.click();
+            };
+
+            const getFeasibilityBadge = (isFeasible) => isFeasible
+                ? <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-gradient-to-r from-emerald-500/10 to-teal-500/10 text-emerald-700 border border-emerald-300 uppercase tracking-wide">Layak</span>
+                : <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-gradient-to-r from-rose-500/10 to-red-500/10 text-rose-700 border border-rose-300 uppercase tracking-wide">Tidak Layak</span>;
+
+            // Re-usable component for rendering calculation tables (NPV step-by-step)
+            const renderAnalysisTable = (title, dataObj) => {
+                return (
+                    <div className="flat-card overflow-hidden bg-white mb-6 border border-slate-200 no-break-inside">
+                        <div className="p-4 border-b border-slate-200 bg-slate-50/50">
+                            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">{title}</h4>
+                        </div>
+                        <div className="overflow-x-auto custom-scrollbar">
+                            <table className="min-w-max">
+                                <thead>
+                                    <tr>
+                                        <th className="min-w-[50px] text-center font-semibold">Tahun</th>
+                                        <th className="min-w-[120px] text-right font-semibold">Biaya Real (Rp)</th>
+                                        <th className="min-w-[120px] text-right font-semibold">Manfaat Real (Rp)</th>
+                                        <th className="min-w-[70px] text-center font-semibold">DF ({state.discountRate}%)</th>
+                                        <th className="min-w-[120px] text-right font-semibold">PV Biaya (Rp)</th>
+                                        <th className="min-w-[120px] text-right font-semibold">PV Manfaat (Rp)</th>
+                                        <th className="min-w-[120px] text-right font-semibold">Arus Kas Net (Rp)</th>
+                                        <th className="min-w-[130px] text-right font-semibold">Arus Kas Kumulatif (Rp)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {dataObj.rows.map(r => (
+                                        <tr key={r.year} className="hover:bg-slate-50/50">
+                                            <td className="text-center font-semibold text-slate-600 bg-slate-50/30">{r.year}</td>
+                                            <td className="cell-number text-slate-600">{formatIDR(r.annualCost)}</td>
+                                            <td className="cell-number text-slate-600">{formatIDR(r.annualBenefit)}</td>
+                                            <td className="cell-number text-center text-slate-500 font-mono">{formatNum(r.df, 4)}</td>
+                                            <td className="cell-number text-slate-600">{formatIDR(r.pvCost)}</td>
+                                            <td className="cell-number text-slate-600">{formatIDR(r.pvBenefit)}</td>
+                                            <td className={`cell-number font-mono ${r.netCF >= 0 ? 'text-slate-700' : 'text-rose-600'}`}>
+                                                {formatIDR(r.netCF)}
+                                            </td>
+                                            <td className={`cell-number font-semibold font-mono ${r.cumulativeCF >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-700'}`}>
+                                                {formatIDR(r.cumulativeCF)}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot>
+                                    <tr className="bg-slate-50 font-bold border-t border-slate-200">
+                                        <td className="text-center uppercase text-[10px] text-slate-500 py-2.5">Total Present Value</td>
+                                        <td className="cell-number py-2.5 text-slate-400">-</td>
+                                        <td className="cell-number py-2.5 text-slate-400">-</td>
+                                        <td className="text-center py-2.5">-</td>
+                                        <td className="cell-number py-2.5 text-slate-900">{formatIDR(dataObj.totalPvCost)}</td>
+                                        <td className="cell-number py-2.5 text-slate-900">{formatIDR(dataObj.totalPvBenefit)}</td>
+                                        <td className="cell-number py-2.5 text-slate-400">-</td>
+                                        <td className="cell-number py-2.5 text-slate-400">-</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                );
+            };
+
+            // Flowchart SVG Component - Neat Mathematically Aligned & Smaller Nodes
+            const renderFlowchart = () => (
+                <div className="w-full overflow-x-auto p-4 bg-white rounded-lg border border-slate-200">
+                    <svg viewBox="0 0 800 420" className="w-full min-w-[750px] h-auto">
+                        <defs>
+                            <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 7 5 L 0 8.5 z" fill="#64748b" />
+                            </marker>
+                            <linearGradient id="startGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stopColor="#f8fafc" />
+                                <stop offset="100%" stopColor="#e2e8f0" />
+                            </linearGradient>
+                        </defs>
+
+                        {/* Start Node */}
+                        <g>
+                            <rect x="320" y="15" width="160" height="30" rx="4" fill="url(#startGrad)" stroke="#475569" strokeWidth="1.25" />
+                            <text x="400" y="34" fill="#1e293b" fontWeight="800" textAnchor="middle" fontSize="9.5" fontFamily="Plus Jakarta Sans">IDENTIFIKASI PROYEK</text>
+                        </g>
+                        <line x1="400" y1="45" x2="400" y2="70" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+
+                        {/* Decision 1: Commercial Feasibility */}
+                        <g>
+                            <polygon points="400,76 470,101 400,126 330,101" fill="#eef2ff" stroke="#6366f1" strokeWidth="1.5" />
+                            <text x="400" y="98" fill="#3730a3" fontWeight="800" textAnchor="middle" fontSize="8.5" fontFamily="Plus Jakarta Sans">NPV FINANSIAL &gt; 0?</text>
+                            <text x="400" y="109" fill="#4f46e5" fontWeight="600" textAnchor="middle" fontSize="7.5" fontFamily="Plus Jakarta Sans">(Layak Komersial)</text>
+                        </g>
+
+                        {/* Arrow Yes (Right) */}
+                        <line x1="470" y1="101" x2="549" y2="101" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="505" y="93" fill="#10b981" fontWeight="850" fontSize="9" fontFamily="Plus Jakarta Sans">YA</text>
+
+                        {/* Arrow No (Down) */}
+                        <line x1="400" y1="126" x2="400" y2="189" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="410" y="155" fill="#ef4444" fontWeight="850" fontSize="9" fontFamily="Plus Jakarta Sans">TIDAK</text>
+
+                        {/* Right Path: CAPEX Scale for Commercial */}
+                        <g>
+                            <polygon points="620,76 685,101 620,126 555,101" fill="#f0fdfa" stroke="#14b8a6" strokeWidth="1.25" />
+                            <text x="620" y="98" fill="#115e59" fontWeight="800" textAnchor="middle" fontSize="8.5" fontFamily="Plus Jakarta Sans">EVALUASI CAPEX</text>
+                            <text x="620" y="109" fill="#0d9488" fontWeight="600" textAnchor="middle" fontSize="7" fontFamily="Plus Jakarta Sans">(Skala Modal Komersial)</text>
+                        </g>
+
+                        {/* Branches from CAPEX (Commercial) */}
+                        <path d="M 685 101 L 720 101 L 720 189" fill="none" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="726" y="145" fill="#475569" fontWeight="700" fontSize="8" fontFamily="Plus Jakarta Sans">HI (&gt;{state.capexHigh}M)</text>
+
+                        <line x1="620" y1="126" x2="620" y2="189" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="626" y="155" fill="#475569" fontWeight="700" fontSize="8" fontFamily="Plus Jakarta Sans">MED ({state.capexLow}-{state.capexHigh}M)</text>
+
+                        <path d="M 555 101 L 520 101 L 520 189" fill="none" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="514" y="145" fill="#475569" fontWeight="700" fontSize="8" fontFamily="Plus Jakarta Sans" textAnchor="end">LOW (&lt;{state.capexLow}M)</text>
+
+                        {/* Commercial End Nodes */}
+                        <g>
+                            <rect x="683" y="195" width="74" height="34" rx="4" fill="#fef3c7" stroke="#f59e0b" strokeWidth="1.25" />
+                            <text x="720" y="210" fill="#92400e" fontWeight="800" textAnchor="middle" fontSize="8" fontFamily="Plus Jakarta Sans">Swasta Mandiri</text>
+                            <text x="720" y="221" fill="#b45309" textAnchor="middle" fontSize="7" fontFamily="Plus Jakarta Sans">BOO (Circle 1)</text>
+                        </g>
+                        <g>
+                            <rect x="583" y="195" width="74" height="34" rx="4" fill="#ffedd5" stroke="#f97316" strokeWidth="1.25" />
+                            <text x="620" y="210" fill="#9a3412" fontWeight="800" textAnchor="middle" fontSize="8" fontFamily="Plus Jakarta Sans">Investasi BUMD</text>
+                            <text x="620" y="221" fill="#c2410c" textAnchor="middle" fontSize="7" fontFamily="Plus Jakarta Sans">JV / BTO (Circle 2)</text>
+                        </g>
+                        <g>
+                            <rect x="483" y="195" width="74" height="34" rx="4" fill="#e0e7ff" stroke="#6366f1" strokeWidth="1.25" />
+                            <text x="520" y="210" fill="#3730a3" fontWeight="800" textAnchor="middle" fontSize="8" fontFamily="Plus Jakarta Sans">Pemda (APBD)</text>
+                            <text x="520" y="221" fill="#4f46e5" text-anchor="middle" fontSize="7" fontFamily="Plus Jakarta Sans">Direct (Circle 2)</text>
+                        </g>
+
+                        {/* Decision 2: Economic Feasibility */}
+                        <g>
+                            <polygon points="400,195 470,220 400,245 330,220" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.5" />
+                            <text x="400" y="217" fill="#065f46" fontWeight="800" textAnchor="middle" fontSize="8.5" fontFamily="Plus Jakarta Sans">NPV EKONOMI &gt; 0?</text>
+                            <text x="400" y="228" fill="#059669" fontWeight="600" textAnchor="middle" fontSize="7.5" fontFamily="Plus Jakarta Sans">(Layak Sosial/Econ)</text>
+                        </g>
+
+                        {/* Arrow Yes (Left) */}
+                        <line x1="330" y1="220" x2="251" y2="220" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="288" y="213" fill="#10b981" fontWeight="850" fontSize="9" fontFamily="Plus Jakarta Sans" textAnchor="middle">YA</text>
+
+                        {/* Arrow No (Down) */}
+                        <line x1="400" y1="245" x2="400" y2="349" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="410" y="290" fill="#ef4444" fontWeight="850" fontSize="9" fontFamily="Plus Jakarta Sans">TIDAK</text>
+
+                        {/* Left Path: CAPEX Scale for Economic */}
+                        <g>
+                            <polygon points="180,195 245,220 180,245 115,220" fill="#f3e8ff" stroke="#a855f7" strokeWidth="1.25" />
+                            <text x="180" y="217" fill="#581c87" fontWeight="800" textAnchor="middle" fontSize="8.5" fontFamily="Plus Jakarta Sans">EVALUASI CAPEX</text>
+                            <text x="180" y="228" fill="#9333ea" fontWeight="600" textAnchor="middle" fontSize="7" fontFamily="Plus Jakarta Sans">(Skala Modal Sosial)</text>
+                        </g>
+
+                        {/* Branches from CAPEX (Economic) */}
+                        <path d="M 115 220 L 80 220 L 80 309" fill="none" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="74" y="265" fill="#475569" fontWeight="700" fontSize="8" fontFamily="Plus Jakarta Sans" textAnchor="end">HI (&gt;{state.capexHigh}M)</text>
+
+                        <line x1="180" y1="245" x2="180" y2="309" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="186" y="280" fill="#475569" fontWeight="700" fontSize="8" fontFamily="Plus Jakarta Sans">MED ({state.capexLow}-{state.capexHigh}M)</text>
+
+                        <path d="M 245 220 L 280 220 L 280 309" fill="none" stroke="#64748b" strokeWidth="1.25" markerEnd="url(#arrow)" />
+                        <text x="286" y="265" fill="#475569" fontWeight="700" fontSize="8" fontFamily="Plus Jakarta Sans">LOW (&lt;{state.capexLow}M)</text>
+
+                        {/* Economic End Nodes */}
+                        <g>
+                            <rect x="43" y="315" width="74" height="34" rx="4" fill="#e0e7ff" stroke="#6366f1" strokeWidth="1.25" />
+                            <text x="80" y="330" fill="#3730a3" fontWeight="800" textAnchor="middle" fontSize="8" fontFamily="Plus Jakarta Sans">Utang &amp; Obligasi</text>
+                            <text x="80" y="341" fill="#4f46e5" text-anchor="middle" fontSize="7" fontFamily="Plus Jakarta Sans">Municipal Bond</text>
+                        </g>
+                        <g>
+                            <rect x="143" y="315" width="74" height="34" rx="4" fill="#dcfce7" stroke="#22c55e" strokeWidth="1.25" />
+                            <text x="180" y="330" fill="#14532d" fontWeight="800" text-anchor="middle" fontSize="8" fontFamily="Plus Jakarta Sans">Skema KPBU</text>
+                            <text x="180" y="341" fill="#16a34a" text-anchor="middle" fontSize="7" fontFamily="Plus Jakarta Sans">BOT / AP Skema</text>
+                        </g>
+                        <g>
+                            <rect x="243" y="315" width="74" height="34" rx="4" fill="#fae8ff" stroke="#d946ef" strokeWidth="1.25" />
+                            <text x="280" y="330" fill="#701a75" fontWeight="800" text-anchor="middle" fontSize="8" fontFamily="Plus Jakarta Sans">Hibah &amp; CSR</text>
+                            <text x="280" y="341" fill="#c026d3" text-anchor="middle" fontSize="7" fontFamily="Plus Jakarta Sans">Grant / CSR</text>
+                        </g>
+
+                        {/* Absolute Rejected Node */}
+                        <g>
+                            <rect x="300" y="355" width="200" height="40" rx="6" fill="#fff5f5" stroke="#ef4444" strokeWidth="1.5" />
+                            <text x="400" y="373" fill="#991b1b" fontWeight="800" textAnchor="middle" fontSize="9.5" fontFamily="Plus Jakarta Sans">TOLAK / REDESAIN PROYEK</text>
+                            <text x="400" y="384" fill="#ef4444" text-anchor="middle" fontSize="7.5" fontFamily="Plus Jakarta Sans">Tidak Layak Komersial &amp; Sosial</text>
+                        </g>
+                    </svg>
+                </div>
+            );
+
+            // Traditional table input styled smaller and compact with spreadsheet-style cell inputs
+            const renderTableGrid = (datasetKey, title, isCost) => {
+                const dataset = state[datasetKey];
+                return (
+                    <div className="flat-card overflow-hidden flex flex-col mb-8 animate-fade-in bg-white border border-slate-200 shadow-sm">
+                        <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-white">
+                            <div>
+                                <h2 className="text-xs font-bold text-slate-800 tracking-tight uppercase">{title}</h2>
+                                <p className="text-[11px] text-slate-500 mt-0.5">Edit nominal langsung dalam sel. Gunakan scrollbar bawah untuk melihat alokasi tahun (T-0 s/d T-15).</p>
+                            </div>
+                            <button
+                                onClick={() => addGridRow(datasetKey, isCost)}
+                                className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 text-[11px] font-semibold rounded transition-colors"
+                            >
+                                + Tambah Baris
+                            </button>
+                        </div>
+
+                        <div className="overflow-x-auto custom-scrollbar bg-white">
+                            <table className="min-w-max">
+                                <thead>
+                                    <tr>
+                                        {isCost && (
+                                            <th className="col-sticky-1 border-r border-slate-200">
+                                                <div style={{ resize: 'horizontal', overflow: 'hidden', minWidth: '120px', width: '130px', maxWidth: '300px', paddingBottom: '2px', paddingRight: '8px' }}>Tahap</div>
+                                            </th>
+                                        )}
+                                        <th className={`border-r border-slate-200 ${isCost ? 'col-sticky-2' : 'col-sticky-benefit'}`}>
+                                            <div style={{ resize: 'horizontal', overflow: 'hidden', minWidth: '150px', width: '220px', maxWidth: '500px', paddingBottom: '2px', paddingRight: '8px' }}>Kegiatan/Aktivitas</div>
+                                        </th>
+                                        <th className="min-w-[110px] w-[110px]">Indikator</th>
+                                        {isCost ? <th className="min-w-[110px] w-[110px]">Detail</th> : <th className="min-w-[110px] w-[110px]">Asumsi</th>}
+                                        <th className="min-w-[60px] w-[60px] text-center">Satuan</th>
+                                        <th className="min-w-[95px] w-[95px] text-right">Nilai Satuan</th>
+                                        <th className="min-w-[45px] w-[45px] text-center">Freq</th>
+                                        <th className="min-w-[100px] w-[100px] text-right">Total Dasar</th>
+                                        <th className="min-w-[80px] w-[80px]">Sumber</th>
+                                        {yearArray.map(y => (
+                                            <th key={y} className={`min-w-[65px] w-[65px] text-center font-bold ${isCost ? 'bg-rose-50 text-rose-800 border-rose-100' : 'bg-emerald-50 text-emerald-800 border-emerald-100'}`}>
+                                                T-{y}
+                                            </th>
+                                        ))}
+                                        <th className="min-w-[40px] w-[40px] text-center">Hapus</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {dataset.map(row => (
+                                        <tr key={row.id} className="hover:bg-slate-50/50">
+                                            {isCost && (
+                                                <td className="col-sticky-1 bg-white border-r border-slate-200">
+                                                    <select
+                                                        value={row.tahap}
+                                                        onChange={(e) => handleGridChange(datasetKey, row.id, 'tahap', e.target.value)}
+                                                        className="w-full text-[11px] py-1 px-1 bg-transparent border-none focus:ring-0"
+                                                    >
+                                                        <option value="Pra-Konstruksi">Pra-Konstruksi</option>
+                                                        <option value="Konstruksi">Konstruksi</option>
+                                                        <option value="Pasca-Konstruksi">Pasca-Konstruksi</option>
+                                                    </select>
+                                                </td>
+                                            )}
+                                            <td className={`bg-white border-r border-slate-200 ${isCost ? 'col-sticky-2' : 'col-sticky-benefit'}`}>
+                                                <input
+                                                    type="text"
+                                                    value={row.kegiatan}
+                                                    onChange={(e) => handleGridChange(datasetKey, row.id, 'kegiatan', e.target.value)}
+                                                    placeholder="Nama..."
+                                                    className="w-full text-[11px] py-1 px-1 border-none bg-transparent focus:ring-0"
+                                                />
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    value={row.indikator}
+                                                    onChange={(e) => handleGridChange(datasetKey, row.id, 'indikator', e.target.value)}
+                                                    className="text-[11px] py-1 px-1 border-none bg-transparent"
+                                                />
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    value={isCost ? row.detail : row.asumsi}
+                                                    onChange={(e) => handleGridChange(datasetKey, row.id, isCost ? 'detail' : 'asumsi', e.target.value)}
+                                                    className="text-[11px] py-1 px-1 border-none bg-transparent"
+                                                />
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    value={row.satuan}
+                                                    onChange={(e) => handleGridChange(datasetKey, row.id, 'satuan', e.target.value)}
+                                                    className="text-[11px] py-1 px-1 text-center border-none bg-transparent"
+                                                />
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    value={row.biayaSatuan || ''}
+                                                    onChange={(e) => handleGridChange(datasetKey, row.id, 'biayaSatuan', parseFloat(e.target.value) || 0)}
+                                                    className="cell-number py-1 px-1 text-right border-none bg-transparent font-mono"
+                                                />
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    value={row.frekuensi || ''}
+                                                    onChange={(e) => handleGridChange(datasetKey, row.id, 'frekuensi', parseFloat(e.target.value) || 0)}
+                                                    className="text-[11px] py-1 px-1 text-center font-mono border-none bg-transparent"
+                                                />
+                                            </td>
+                                            <td className="cell-number font-bold text-slate-700 bg-slate-50/50">{formatIDR(row.biayaSatuan * row.frekuensi)}</td>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    value={row.sumber}
+                                                    onChange={(e) => handleGridChange(datasetKey, row.id, 'sumber', e.target.value)}
+                                                    className="text-[11px] py-1 px-1 border-none bg-transparent"
+                                                />
+                                            </td>
+                                            {yearArray.map(y => (
+                                                <td key={y} className={isCost ? 'bg-rose-50/10' : 'bg-emerald-50/10'}>
+                                                    <input
+                                                        type="number"
+                                                        value={row.years[y] || ''}
+                                                        onChange={(e) => handleGridYearChange(datasetKey, row.id, y, e.target.value)}
+                                                        placeholder="0"
+                                                        className={`cell-number py-1 px-1 text-right border-none bg-transparent ${isCost ? 'text-rose-700' : 'text-emerald-700'}`}
+                                                    />
+                                                </td>
+                                            ))}
+                                            <td className="text-center">
+                                                <button
+                                                    onClick={() => removeGridRow(datasetKey, row.id)}
+                                                    className="text-slate-400 hover:text-rose-600 p-1"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot>
+                                    <tr className="bg-slate-50 font-bold border-t-2 border-slate-200">
+                                        <td colSpan={isCost ? 8 : 7} className="text-right uppercase text-[10px] text-slate-500 pr-4 py-2 sticky left-0 z-10 bg-slate-50">
+                                            Total Agregat Per Tahun
+                                        </td>
+                                        <td></td>
+                                        {yearArray.map(y => {
+                                            let sum = 0;
+                                            dataset.forEach(r => sum += (r.years[y] || 0));
+                                            return (
+                                                <td key={y} className={`cell-number py-2 font-bold ${isCost ? 'text-rose-700' : 'text-emerald-700'}`}>
+                                                    {formatIDR(sum)}
+                                                </td>
+                                            );
+                                        })}
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                );
+            };
+
+            // Generic Solution Matrix matching the Bappeda (2015) official image configuration (Flat Clean style)
+            const renderMatrixFramework = () => (
+                <div className="flat-card p-6 bg-white border border-slate-200 mt-8 no-break-inside">
+                    <div className="mb-6">
+                        <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Generic Solution Framework (Non APBD)</h3>
+                        <p className="text-xs text-slate-500 mt-1">Framework penentuan pola investasi untuk setiap kegiatan prioritas berdasarkan kriteria kelayakan dan kebutuhan biaya (Bappeda, 2015).</p>
+                    </div>
+
+                    {/* The Bappeda 2015 Matrix Layout Container (Flat Clean Style) */}
+                    <div className="flex relative h-[380px] w-full max-w-4xl mx-auto border border-slate-200 rounded-lg overflow-hidden bg-slate-50 p-1">
+
+                        {/* Kebutuhan Pembiayaan (Y-Axis Labels on the left) */}
+                        <div className="flex flex-col w-20 justify-between py-6 pr-2 bg-slate-50 text-slate-500 rounded-l border-r border-slate-200">
+                            <div className="flex-1 flex flex-col items-center justify-center border-b border-dashed border-slate-200">
+                                <span className="font-extrabold text-[10px] tracking-tight uppercase">High</span>
+                            </div>
+                            <div className="flex-1 flex flex-col items-center justify-center border-b border-dashed border-slate-200">
+                                <span className="font-extrabold text-[10px] tracking-tight uppercase">Medium</span>
+                            </div>
+                            <div className="flex-1 flex items-center justify-center">
+                                <span className="font-extrabold text-[10px] tracking-tight uppercase">Low</span>
+                            </div>
+                        </div>
+
+                        {/* Matrix Blocks Layout Grid */}
+                        <div className="flex-1 grid grid-cols-3 grid-rows-3 gap-1.5 p-1.5 relative z-0 bg-white">
+
+                            {/* BLOCK 5: PINJAMAN & OBLIGASI DAERAH (Spans Col 1 Row 1 & 2) */}
+                            <div className="col-start-1 col-end-2 row-start-1 row-end-3 bg-gradient-to-br from-indigo-100 to-blue-200 rounded-lg p-3 flex flex-col justify-between border border-indigo-300 relative shadow-md">
+                                <span className="absolute top-2 left-2 w-5 h-5 rounded-full bg-indigo-700 text-white font-extrabold flex items-center justify-center text-[10px] shadow-sm">5</span>
+                                <div className="flex-1 flex items-center justify-center text-center">
+                                    <span className="font-extrabold text-indigo-900 text-[10px] md:text-xs leading-snug uppercase drop-shadow-sm">PINJAMAN & OBLIGASI DAERAH</span>
+                                </div>
+                            </div>
+
+                            {/* BLOCK 2: INVESTASI PEMERINTAH (Upper - Row 1, Col 2) */}
+                            <div className="col-start-2 col-end-3 row-start-1 row-end-2 bg-gradient-to-br from-sky-100 to-cyan-200 rounded-lg p-3 flex flex-col justify-between border border-sky-300 relative shadow-md">
+                                <span className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-sky-600 text-white font-extrabold flex items-center justify-center text-[9px] shadow-sm">2</span>
+                                <div className="flex-1 flex items-center justify-center text-center">
+                                    <span className="font-extrabold text-sky-900 text-[10px] md:text-[11px] leading-tight uppercase drop-shadow-sm">INVESTASI PEMERINTAH</span>
+                                </div>
+                            </div>
+
+                            {/* BLOCK 1: INVESTASI SWASTA (HI Right Cell) */}
+                            <div className="col-start-3 col-end-4 row-start-1 row-end-2 bg-gradient-to-br from-amber-100 to-orange-200 rounded-lg p-3 flex flex-col justify-between border border-amber-300 relative shadow-md">
+                                <span className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-amber-600 text-white font-extrabold flex items-center justify-center text-[9px] shadow-sm">1</span>
+                                <div className="flex-1 flex items-center justify-center text-center">
+                                    <span className="font-extrabold text-amber-900 text-[10px] md:text-[11px] leading-tight uppercase drop-shadow-sm">INVESTASI SWASTA</span>
+                                </div>
+                            </div>
+
+                            {/* BLOCK 3: KERJASAMA PEMERINTAH DAN SWASTA (Row 2, Col 2) */}
+                            <div className="col-start-2 col-end-3 row-start-2 row-end-3 bg-gradient-to-br from-emerald-100 to-teal-200 rounded-lg p-3 flex flex-col justify-between border border-emerald-300 relative shadow-md">
+                                <span className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white font-extrabold flex items-center justify-center text-[9px] shadow-sm">3</span>
+                                <div className="flex-1 flex items-center justify-center text-center">
+                                    <span className="font-extrabold text-emerald-900 text-[10px] md:text-[11px] leading-tight uppercase drop-shadow-sm">KERJASAMA SWASTA (KPBU)</span>
+                                </div>
+                            </div>
+
+                            {/* BLOCK 2: INVESTASI PEMERINTAH (MED Right Cell) */}
+                            <div className="col-start-3 col-end-4 row-start-2 row-end-3 bg-gradient-to-br from-sky-100 to-cyan-200 rounded-lg p-3 flex flex-col justify-between border border-sky-300 relative shadow-md">
+                                <span className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-sky-600 text-white font-extrabold flex items-center justify-center text-[9px] shadow-sm">2</span>
+                                <div className="flex-1 flex items-center justify-center text-center">
+                                    <span className="font-extrabold text-sky-900 text-[10px] md:text-[11px] leading-tight uppercase drop-shadow-sm">INVESTASI PEMERINTAH</span>
+                                </div>
+                            </div>
+
+                            {/* BLOCK 4: HIBAH, BANTUAN & CSR (Spans Col 1 & 2 Row 3) */}
+                            <div className="col-start-1 col-end-3 row-start-3 row-end-4 bg-gradient-to-br from-purple-100 to-fuchsia-200 rounded-lg p-3 flex flex-col justify-between border border-purple-300 relative shadow-md">
+                                <span className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-purple-600 text-white font-extrabold flex items-center justify-center text-[9px] shadow-sm">4</span>
+                                <div className="flex-1 flex items-center justify-center text-center">
+                                    <span className="font-extrabold text-purple-900 text-[10px] md:text-xs leading-tight uppercase drop-shadow-sm">HIBAH, BANTUAN & CSR</span>
+                                </div>
+                            </div>
+
+                            {/* BLOCK 1: INVESTASI SWASTA (LOW Right Cell) */}
+                            <div className="col-start-3 col-end-4 row-start-3 row-end-4 bg-gradient-to-br from-amber-100 to-orange-200 rounded-lg p-3 flex flex-col justify-between border border-amber-300 relative shadow-md">
+                                <span className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-amber-600 text-white font-extrabold flex items-center justify-center text-[9px] shadow-sm">1</span>
+                                <div className="flex-1 flex items-center justify-center text-center">
+                                    <span className="font-extrabold text-amber-900 text-[10px] md:text-[11px] leading-tight uppercase drop-shadow-sm">INVESTASI SWASTA</span>
+                                </div>
+                            </div>
+
+                            {/* Dynamic indicator dot (High Visibility Liquid Style) */}
+                            {analysis.matrix.isFeasible && (
+                                <div className="absolute z-20 flex flex-col items-center justify-center transform -translate-x-1/2 -translate-y-1/2 transition-all duration-700 ease-out drop-shadow-xl"
+                                    style={{ top: analysis.matrix.y, left: analysis.matrix.x }}>
+                                    <div className="relative flex items-center justify-center">
+                                        <span className="animate-ping absolute inline-flex h-10 w-10 rounded-full bg-theme-ace opacity-80"></span>
+                                        <span className="relative inline-flex rounded-full h-6 w-6 bg-gradient-to-br from-theme-tealspill to-theme-ivy border-[3px] border-theme-ace shadow-[0_0_20px_rgba(241,255,88,1)]"></span>
+                                    </div>
+                                    <div className="mt-2 bg-theme-tealspill/90 backdrop-blur-md text-theme-ace text-[10px] font-black px-2.5 py-1 rounded-md shadow-lg border border-theme-ivy/50 whitespace-nowrap tracking-wide">
+                                        POSISI PROYEK
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Sumbu X (Kelayakan Labels at bottom) */}
+                    <div className="flex mt-3 ml-20 h-10 max-w-4xl mx-auto relative border-t border-slate-200">
+                        <div className="flex-1 text-center pt-2">
+                            <span className="block font-bold text-slate-500 text-[10px] md:text-xs uppercase">Economically Feasible</span>
+                        </div>
+                        <div className="flex-1 text-center pt-2 border-l border-slate-200">
+                            <span className="block font-medium text-slate-400 text-[9px] md:text-[10px] uppercase">Tingkat Kelayakan</span>
+                        </div>
+                        <div className="flex-1 text-center pt-2 border-l border-slate-200">
+                            <span className="block font-bold text-slate-500 text-[10px] md:text-xs uppercase">Commercially Feasible</span>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const renderDashboard = () => (
+                <div className="space-y-6 animate-fade-in">
+                    {/* Rekomendasi Skema Card */}
+                    <div className="flat-card p-6 bg-white/40 backdrop-blur-xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.08)] rounded-xl relative overflow-hidden">
+                        <div className="absolute inset-0 bg-gradient-to-br from-white/60 to-transparent pointer-events-none"></div>
+                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative z-10">
+                            <div className="flex-1">
+                                <span className="inline-block text-[10px] font-bold bg-theme-ace/40 text-theme-tealspill px-2 py-1 rounded uppercase tracking-wider mb-3 border border-theme-ace shadow-sm">
+                                    Hasil Keputusan Skema Pembiayaan (BCA Engine PPP-Engine)
+                                </span>
+                                <div className="bg-gradient-to-br from-white/60 to-white/20 backdrop-blur-md p-4 rounded-xl border border-white/80 shadow-inner mb-4">
+                                    <h3 className="text-2xl font-black bg-gradient-to-r from-theme-tealspill to-theme-ivy bg-clip-text text-transparent mb-2">{analysis.financing.scheme}</h3>
+                                    <p className="text-sm text-theme-tealspill/90 leading-relaxed max-w-3xl font-semibold drop-shadow-sm">{analysis.financing.reason}</p>
+                                </div>
+                                <div className="text-sm font-bold text-theme-tealspill flex items-center gap-2">
+                                    Model Pola Kerjasama Optimal: 
+                                    <span className="text-theme-tealspill font-black bg-gradient-to-r from-theme-ace/50 to-theme-cocoon/60 px-3 py-1.5 rounded-lg border border-theme-ace/50 shadow-sm backdrop-blur-sm">{analysis.financing.model}</span>
+                                </div>
+                            </div>
+                            <div className="flex flex-col items-start md:items-end justify-center bg-white/60 backdrop-blur-md p-5 rounded-xl border border-white min-w-[150px] shadow-lg shadow-theme-cloud/50">
+                                <div className="text-4xl font-extrabold text-theme-tealspill font-mono">{analysis.financing.score}<span className="text-sm text-theme-ivy font-medium">/100</span></div>
+                                <div className="text-[9px] font-bold text-slate-500 uppercase tracking-wider mt-1">Feasibility Score</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Metrik Grid */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        {/* Financial Card */}
+                        <div className="flat-card p-5 bg-white/40 backdrop-blur-xl border border-white/80 shadow-lg rounded-xl relative overflow-hidden">
+                            <div className="absolute inset-0 bg-gradient-to-br from-white/50 to-transparent pointer-events-none"></div>
+                            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4 border-b border-white/60 pb-2 relative z-10">Kelayakan Finansial (Komersial)</h3>
+                            <div className="grid grid-cols-2 gap-4 relative z-10">
+                                <div className="p-4 bg-white/60 backdrop-blur-md rounded-xl border border-white shadow-sm hover:shadow-md transition-shadow">
+                                    <p className="text-[10px] font-extrabold text-slate-700 uppercase mb-1">NPV Finansial</p>
+                                    <h4 className={`text-lg font-extrabold font-mono ${analysis.fin.npv >= 0 ? 'text-indigo-700' : 'text-rose-600'}`}>{formatIDR(analysis.fin.npv)}</h4>
+                                    <div className="mt-2">{getFeasibilityBadge(analysis.fin.npv > 0)}</div>
+                                </div>
+                                <div className="p-4 bg-white/60 backdrop-blur-md rounded-xl border border-white shadow-sm hover:shadow-md transition-shadow">
+                                    <p className="text-[10px] font-extrabold text-slate-700 uppercase mb-1">IRR Finansial</p>
+                                    <h4 className="text-lg font-extrabold font-mono text-slate-900">{analysis.fin.irr !== null ? `${formatNum(analysis.fin.irr * 100)}%` : 'N/A'}</h4>
+                                    <div className="mt-2">{analysis.fin.irr !== null ? getFeasibilityBadge((analysis.fin.irr * 100) > state.discountRate) : <span className="text-xs text-slate-500">N/A</span>}</div>
+                                </div>
+                                <div className="p-4 bg-white/60 backdrop-blur-md rounded-xl border border-white shadow-sm hover:shadow-md transition-shadow">
+                                    <p className="text-[10px] font-extrabold text-slate-700 uppercase mb-1">BCR Finansial</p>
+                                    <h4 className="text-lg font-extrabold font-mono text-slate-900">{formatNum(analysis.fin.bcr, 3)}</h4>
+                                </div>
+                                <div className="p-4 bg-white/60 backdrop-blur-md rounded-xl border border-white shadow-sm hover:shadow-md transition-shadow">
+                                    <p className="text-[10px] font-extrabold text-slate-700 uppercase mb-1">Payback Period</p>
+                                    <h4 className="text-lg font-extrabold font-mono text-slate-900">{analysis.fin.paybackPeriod !== null ? `${formatNum(analysis.fin.paybackPeriod, 1)} Thn` : 'Gagal'}</h4>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Economic Card */}
+                        <div className="flat-card p-5 bg-white/40 backdrop-blur-xl border border-white/80 shadow-lg rounded-xl relative overflow-hidden">
+                            <div className="absolute inset-0 bg-gradient-to-br from-white/50 to-transparent pointer-events-none"></div>
+                            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4 border-b border-white/60 pb-2 relative z-10">Kelayakan Ekonomi (Sosial & Lingkungan)</h3>
+                            <div className="grid grid-cols-2 gap-4 relative z-10">
+                                <div className="p-4 bg-white/60 backdrop-blur-md rounded-xl border border-white shadow-sm hover:shadow-md transition-shadow">
+                                    <p className="text-[10px] font-extrabold text-slate-700 uppercase mb-1">NPV Ekonomi (ENPV)</p>
+                                    <h4 className={`text-lg font-extrabold font-mono ${analysis.econ.npv >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{formatIDR(analysis.econ.npv)}</h4>
+                                    <div className="mt-2">{getFeasibilityBadge(analysis.econ.npv > 0)}</div>
+                                </div>
+                                <div className="p-4 bg-white/60 backdrop-blur-md rounded-xl border border-white shadow-sm hover:shadow-md transition-shadow">
+                                    <p className="text-[10px] font-extrabold text-slate-700 uppercase mb-1">EIRR (Econ IRR)</p>
+                                    <h4 className="text-lg font-extrabold font-mono text-slate-900">{analysis.econ.irr !== null ? `${formatNum(analysis.econ.irr * 100)}%` : 'N/A'}</h4>
+                                    <div className="mt-2">{analysis.econ.irr !== null ? getFeasibilityBadge((analysis.econ.irr * 100) > state.discountRate) : <span className="text-xs text-slate-500">N/A</span>}</div>
+                                </div>
+                                <div className="p-4 bg-white/60 backdrop-blur-md rounded-xl border border-white shadow-sm hover:shadow-md transition-shadow">
+                                    <p className="text-[10px] font-extrabold text-slate-700 uppercase mb-1">EBCR (Econ BCR)</p>
+                                    <h4 className="text-lg font-extrabold font-mono text-slate-900">{formatNum(analysis.econ.bcr, 3)}</h4>
+                                </div>
+                                <div className="p-4 bg-white/60 backdrop-blur-md rounded-xl border border-white shadow-sm hover:shadow-md transition-shadow">
+                                    <p className="text-[10px] font-extrabold text-slate-700 uppercase mb-1">Waktu Pengembalian Sosial</p>
+                                    <h4 className="text-lg font-extrabold font-mono text-slate-900">{analysis.econ.paybackPeriod !== null ? `${formatNum(analysis.econ.paybackPeriod, 1)} Thn` : 'Gagal'}</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Matriks Bappeda 2015 */}
+                    {renderMatrixFramework()}
+
+                    {/* Flowchart Alur Keputusan */}
+                    <div className="space-y-3">
+                        <div className="px-1">
+                            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Flowchart Alur Pengambilan Keputusan Pembiayaan</h3>
+                        </div>
+                        {renderFlowchart()}
+                    </div>
+
+                    {/* Grafik Section */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div className="lg:col-span-2 flat-card p-5 bg-white border border-slate-200 shadow-sm">
+                            <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Tren Kumulatif Arus Kas</h3>
+                                <button onClick={() => downloadChart('cf', 'cashflow_trend')} className="text-xs text-indigo-650 hover:underline font-bold">Unduh PNG</button>
+                            </div>
+                            <div className="h-72"><canvas ref={chartRefs.cf}></canvas></div>
+                        </div>
+                        <div className="flat-card p-5 bg-white border border-slate-200 shadow-sm flex flex-col">
+                            <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Komposisi Biaya (PV)</h3>
+                                <button onClick={() => downloadChart('composition', 'cost_composition')} className="text-xs text-indigo-650 hover:underline font-bold">Unduh PNG</button>
+                            </div>
+                            <div className="h-56 flex-1"><canvas ref={chartRefs.composition}></canvas></div>
+                            <div className="mt-4 p-3 bg-gradient-to-br from-slate-50 to-indigo-50/20 rounded border border-slate-200">
+                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Total PV Cost (Combined)</p>
+                                <p className="text-base font-bold font-mono text-indigo-700">{formatIDR(analysis.econ.totalPvCost)}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {renderAnalysisTable('Kalkulasi Kelayakan Finansial (Komersial)', analysis.fin)}
+                    {renderAnalysisTable('Kalkulasi Kelayakan Ekonomi (Sosial & Eksternalitas)', analysis.econ)}
+                </div>
+            );
+
+            // Renovated Report tab with deep analysis text and Flowchart embedded (Flat clean layout)
+            const renderReport = () => {
+                const totalFinCost = state.finCosts.reduce((acc, c) => acc + (c.biayaSatuan * c.frekuensi), 0);
+                const totalFinBenefit = state.finBenefits.reduce((acc, b) => acc + (b.biayaSatuan * b.frekuensi), 0);
+                const totalEconBenefit = state.econBenefits.reduce((acc, b) => acc + (b.biayaSatuan * b.frekuensi), 0);
+
+                return (
+                    <div className="flat-card p-10 bg-white/60 backdrop-blur-xl max-w-5xl mx-auto border border-white/80 shadow-[0_8px_30px_rgba(3,36,37,0.06)] rounded-2xl animate-fade-in relative overflow-hidden" id="report-container" ref={reportRef}>
+                        <div className="absolute inset-0 bg-gradient-to-br from-theme-lighthouse/90 via-white/40 to-transparent pointer-events-none"></div>
+                        <div className="relative z-10">
+                            <div className="text-center mb-8 pb-6 border-b-2 border-theme-ivy/20">
+                                <h1 className="text-2xl font-extrabold text-theme-tealspill uppercase tracking-tight bg-gradient-to-r from-theme-ivy to-theme-tealspill bg-clip-text text-transparent">Dokumen Laporan Kelayakan Investasi</h1>
+                                <h2 className="text-sm font-bold text-theme-ivy/80 mt-1 tracking-wide uppercase">Evaluasi Skema Pembiayaan & Analisis Manfaat Ekonomi Makro</h2>
+                            </div>
+
+                            <div className="space-y-8 text-theme-tealspill">
+                                {/* Section 1 */}
+                                <section>
+                                    <h3 className="text-xs font-black text-theme-tealspill mb-3 uppercase tracking-wider flex items-center gap-2"><span className="w-1.5 h-4 bg-gradient-to-b from-theme-ivy to-theme-tealspill rounded-full"></span>1. Informasi Basis Proyek</h3>
+
+                                    <p className="text-xs text-theme-tealspill/90 mb-4 leading-relaxed text-justify font-medium">
+                                        Evaluasi investasi infrastruktur di bawah ini dikalkulasikan secara otomatis oleh <strong>BCA Engine</strong> dengan mengadopsi standar penilaian akademis. Penilaian ini menyeimbangkan proyeksi komersial jangka pendek (aliran kas finansial) dengan dampak eksternalitas sosial ekonomi jangka panjang (aliran kas ekonomi). Suku bunga diskonto acuan ditetapkan berdasarkan perkiraan <em>weighted average cost of capital</em> (WACC) daerah serta tingkat inflasi jangka panjang yang relevan.
+                                    </p>
+
+                                    <div className="overflow-hidden border border-theme-ivy/20 rounded-xl bg-white/40 shadow-inner">
+                                        <table className="w-full text-xs">
+                                            <tbody>
+                                                <tr className="border-b border-theme-ivy/10"><td className="w-1/3 bg-theme-cloud/40 font-bold border-r border-theme-ivy/10 p-3">Nama Proyek / Unit Analisis</td><td className="p-3 font-black text-theme-tealspill">{state.projectName}</td></tr>
+                                                <tr className="border-b border-theme-ivy/10"><td className="w-1/3 bg-theme-cloud/40 font-bold border-r border-theme-ivy/10 p-3">Suku Bunga Diskonto (Discount Rate)</td><td className="p-3 font-mono font-black text-theme-tealspill bg-theme-ace/20">{state.discountRate}%</td></tr>
+                                                <tr><td className="w-1/3 bg-theme-cloud/40 font-bold border-r border-theme-ivy/10 p-3">Horizon Waktu Perencanaan</td><td className="p-3 font-black text-theme-tealspill">{state.projectYears} Tahun</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                <p className="text-xs text-slate-650 mt-4 leading-relaxed text-justify">
+                                    Penggunaan parameter discount rate sebesar <strong>{state.discountRate}%</strong> bertindak sebagai faktor pendiskonto (discount factor) tahunan yang mengonversi arus kas nominal masa depan menjadi nilai sekarang (*present value*). Dengan horizon waktu proyek sepanjang <strong>{state.projectYears} tahun</strong>, setiap biaya dan manfaat di tahun-tahun akhir akan memiliki bobot nilai yang lebih kecil secara eksponensial, sehingga efisiensi alokasi modal di tahun-tahun awal (terutama masa konstruksi) menjadi kunci utama kelayakan proyek.
+                                </p>
+                            </section>
+
+                            {/* Section 2 */}
+                            <section>
+                                <h3 className="text-xs font-bold text-slate-900 mb-3 uppercase tracking-wider flex items-center gap-2"><span className="w-0.5 h-3.5 bg-indigo-600 rounded-full"></span>2. Analisis Naratif &amp; Interpretasi Data</h3>
+                                <div className="text-xs text-slate-650 leading-relaxed space-y-4 text-justify">
+                                    <p>
+                                        Berdasarkan hasil pemodelan keuangan untuk proyek pembangunan <strong>{state.projectName}</strong>, total estimasi investasi dasar finansial (CAPEX & OPEX) tercatat mencapai nilai nominal sebesar <strong>{formatIDR(totalFinCost)}</strong> dengan potensi estimasi aliran pendapatan komersial langsung (Farebox/Non-Farebox) sebesar <strong>{formatIDR(totalFinBenefit)}</strong> sepanjang horizon perencanaan <strong>{state.projectYears} tahun</strong>.
+                                    </p>
+                                    <p>
+                                        Dalam evaluasi kelayakan komersial murni (Financial Analysis), nilai Net Present Value (NPV) tercatat sebesar <strong className="text-slate-900 font-mono bg-indigo-50/50 px-1 rounded">{formatIDR(analysis.fin.npv)}</strong> dengan nilai Internal Rate of Return (IRR) sebesar <strong className="text-slate-900 font-mono bg-indigo-50/50 px-1 rounded">{analysis.fin.irr !== null ? `${formatNum(analysis.fin.irr * 100)}%` : 'N/A'}</strong>. Karena nilai NPV Finansial tersebut bernilai <strong>{analysis.fin.npv >= 0 ? 'Positif (>=0)' : 'Negatif (<0)'}</strong> dan tingkat IRR <strong>{analysis.fin.irr && (analysis.fin.irr * 100) >= state.discountRate ? 'Lebih Besar' : 'Lebih Kecil'}</strong> dari Suku Bunga Diskonto acuan ({state.discountRate}%), maka secara murni komersial proyek ini dinyatakan <strong className="text-slate-900">{analysis.fin.npv > 0 ? 'LAYAK (Commercially Feasible)' : 'TIDAK LAYAK (Commercially Unfeasible)'}</strong>.
+                                    </p>
+                                    <p>
+                                        Namun, dikarenakan proyek infrastruktur publik memiliki eksternalitas sosial-ekonomi yang besar bagi masyarakat luas, dilakukan integrasi variabel manfaat ekonomi makro. Total nilai manfaat ekonomi yang dikalkulasikan (seperti penghematan biaya operasional kendaraan dan reduksi emisi karbon) mencapai nominal tambahan sebesar <strong>{formatIDR(totalEconBenefit)}</strong>.
+                                        Kalkulasi ekonomi terintegrasi menghasilkan Economic Net Present Value (ENPV) sebesar <strong className="text-slate-900 font-mono bg-emerald-50/50 px-1 rounded">{formatIDR(analysis.econ.npv)}</strong> dan EIRR sebesar <strong className="text-slate-900 font-mono bg-emerald-50/50 px-1 rounded">{analysis.econ.irr !== null ? `${formatNum(analysis.econ.irr * 100)}%` : 'N/A'}</strong>.
+                                        Hal ini menunjukkan bahwa secara makro-ekonomi, investasi pada proyek ini memberikan dampak bersih yang <strong className="text-slate-900">{analysis.econ.npv > 0 ? 'LAYAK & MENGUNTUNGKAN (Economically Feasible)' : 'TIDAK LAYAK SECARA SOSIAL (Economically Unfeasible)'}</strong>.
+                                    </p>
+
+                                    <div className="p-4 bg-gradient-to-r from-slate-50 to-indigo-50/20 border border-slate-200 rounded mt-4">
+                                        <h4 className="font-bold text-slate-800 mb-1 text-[11px] uppercase tracking-wide">Rekomendasi Pola Investasi (Bappeda Framework 2015):</h4>
+                                        <p className="font-extrabold text-indigo-700 text-sm leading-tight bg-gradient-to-r from-indigo-700 to-blue-700 bg-clip-text text-transparent">{analysis.financing.scheme}</p>
+                                        <p className="text-xs font-bold text-slate-700 mt-0.5">Model Pola Kerjasama: {analysis.financing.model}</p>
+                                        <p className="mt-2 text-slate-500 italic text-[11px] leading-relaxed text-left border-l border-indigo-200 pl-3">
+                                            Rasionalisasi Keputusan: {analysis.financing.reason}
+                                        </p>
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Section 3 */}
+                            <section className="page-break">
+                                <h3 className="text-xs font-bold text-slate-900 mb-3 uppercase tracking-wider flex items-center gap-2"><span className="w-0.5 h-3.5 bg-indigo-600 rounded-full"></span>3. Diagram Alir Penentuan Skema Pembiayaan</h3>
+
+                                <p className="text-xs text-slate-650 mb-4 leading-relaxed text-justify">
+                                    BCA Engine memproses skema pembiayaan non-APBD melalui algoritma seleksi bertahap (*multi-stage screening*). Penapisan dimulai dari verifikasi kelayakan komersial swasta, analisis batas pembiayaan CAPEX minimum/maksimum daerah, hingga pengujian manfaat sosial ekonomi makro jika proyek dinilai kurang bankable bagi swasta murni. Logika penapisan ini digambarkan pada diagram berikut:
+                                </p>
+
+                                {renderFlowchart()}
+
+                                <p className="text-xs text-slate-650 mt-4 leading-relaxed text-justify">
+                                    Berdasarkan diagram alir keputusan di atas, kalkulasi kelayakan komersial proyek <strong>{state.projectName}</strong> menghasilkan status <strong>{analysis.fin.npv >= 0 ? 'Komersial (Lolos NPV > 0)' : 'Non-Komersial (NPV Finansial < 0)'}</strong>. Karena status ini, sistem secara otomatis mengalihkan penapisan ke kriteria <strong>{analysis.fin.npv >= 0 ? 'Evaluasi Batas Modal Swasta' : 'Evaluasi Manfaat Sosial Ekonomi Publik'}</strong>. Dengan estimasi total modal dasar dan manfaat makro yang ada, maka jalur keputusan berakhir pada rekomendasi skema <strong>{analysis.financing.scheme}</strong> menggunakan instrumen model <strong>{analysis.financing.model}</strong>.
+                                </p>
+                            </section>
+
+                            {/* Section 4 */}
+                            <section className="page-break">
+                                <h3 className="text-xs font-bold text-slate-900 mb-3 uppercase tracking-wider flex items-center gap-2"><span className="w-0.5 h-3.5 bg-indigo-600 rounded-full"></span>4. Matriks Indikator &amp; Perbandingan Nilai Present Value</h3>
+
+                                <p className="text-xs text-slate-650 mb-4 leading-relaxed text-justify">
+                                    Tabel di bawah ini merangkum perbandingan langsung performa investasi antara skema komersial murni dengan skema ekonomi sosial terintegrasi. Hal ini berguna bagi pengambil kebijakan untuk melihat besaran kesenjangan kelayakan (*viability gap*) proyek:
+                                </p>
+
+                                <div className="overflow-hidden border border-slate-200 rounded mb-6">
+                                    <table className="w-full text-xs">
+                                        <thead>
+                                            <tr className="bg-slate-50 border-b border-slate-200">
+                                                <th className="p-2 text-left border-r border-slate-200 font-bold">Variabel Evaluasi</th>
+                                                <th className="p-2 text-right border-r border-slate-200 font-bold text-indigo-700 bg-indigo-50/10">Analisis Finansial (Komersial)</th>
+                                                <th className="p-2 text-right font-bold text-emerald-700 bg-emerald-50/10">Analisis Ekonomi (Sosial & Lingkungan)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr className="border-b border-slate-200"><td className="p-2 font-medium border-r border-slate-200">Total Present Value Cost (PV Cost)</td><td className="p-2 text-right font-mono border-r border-slate-200">{formatIDR(analysis.fin.totalPvCost)}</td><td className="p-2 text-right font-mono">{formatIDR(analysis.econ.totalPvCost)}</td></tr>
+                                            <tr className="border-b border-slate-200"><td className="p-2 font-medium border-r border-slate-200">Total Present Value Benefit (PV Benefit)</td><td className="p-2 text-right font-mono border-r border-slate-200">{formatIDR(analysis.fin.totalPvBenefit)}</td><td className="p-2 text-right font-mono">{formatIDR(analysis.econ.totalPvBenefit)}</td></tr>
+                                            <tr className="border-b border-slate-200 bg-slate-50/50"><td className="p-2 font-bold border-r border-slate-200">Net Present Value (NPV / ENPV)</td><td className="p-2 text-right font-mono font-bold border-r border-slate-200 text-indigo-700">{formatIDR(analysis.fin.npv)}</td><td className="p-2 text-right font-mono font-bold text-emerald-700">{formatIDR(analysis.econ.npv)}</td></tr>
+                                            <tr className="border-b border-slate-200"><td className="p-2 font-medium border-r border-slate-200">Benefit-Cost Ratio (BCR / EBCR)</td><td className="p-2 text-right font-mono border-r border-slate-200 font-bold">{formatNum(analysis.fin.bcr, 3)}</td><td className="p-2 text-right font-mono font-bold">{formatNum(analysis.econ.bcr, 3)}</td></tr>
+                                            <tr><td className="p-2 font-medium border-r border-slate-200">Internal Rate of Return (IRR / EIRR)</td><td className="p-2 text-right font-mono border-r border-slate-200">{analysis.fin.irr ? `${formatNum(analysis.fin.irr * 100)}%` : '-'}</td><td className="p-2 text-right font-mono">{analysis.econ.irr ? `${formatNum(analysis.econ.irr * 100)}%` : '-'}</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <p className="text-xs text-slate-650 mt-4 leading-relaxed text-justify">
+                                    Dari data perbandingan di atas, terlihat kesenjangan kelayakan yang signifikan. Nilai Benefit-Cost Ratio proyek meningkat dari <strong>{formatNum(analysis.fin.bcr, 3)} (Finansial)</strong> menjadi <strong>{formatNum(analysis.econ.bcr, 3)} (Ekonomi)</strong> berkat inklusi manfaat eksternalitas sosial. EIRR proyek yang mencapai <strong>{analysis.econ.irr ? `${formatNum(analysis.econ.irr * 100)}%` : '-'}</strong> (dibandingkan IRR finansial sebesar <strong>{analysis.fin.irr ? `${formatNum(analysis.fin.irr * 100)}%` : 'N/A'}</strong>) mengindikasikan bahwa proyek ini sangat layak secara makro sosial meskipun secara komersial swasta murni membutuhkan dukungan atau insentif fiskal pemerintah (seperti VGF atau jaminan penjaminan infrastruktur).
+                                </p>
+                            </section>
+
+                            {/* Section 5 */}
+                            <section className="page-break">
+                                <h3 className="text-xs font-bold text-slate-900 mb-3 uppercase tracking-wider flex items-center gap-2"><span className="w-0.5 h-3.5 bg-indigo-600 rounded-full"></span>5. Matriks Rincian Aliran Arus Kas Tahunan</h3>
+
+                                <p className="text-xs text-slate-650 mb-4 leading-relaxed text-justify">
+                                    Rincian aliran biaya dan manfaat yang didiskontokan (*present value*) per tahun disajikan di bawah ini guna memberikan visualisasi sebaran beban pengeluaran investasi dan waktu panen manfaat sosial:
+                                </p>
+
+                                {renderAnalysisTable('Matriks Detail Rincian Aliran Finansial (Komersial)', analysis.fin)}
+                                {renderAnalysisTable('Matriks Detail Rincian Aliran Ekonomi (Sosial & Lingkungan)', analysis.econ)}
+
+                                <p className="text-xs text-slate-650 mt-4 leading-relaxed text-justify">
+                                    Arus kas tahunan di atas menunjukkan pola defisit bersih awal yang tinggi selama masa pra-konstruksi dan konstruksi (T-0 s/d T-2). Setelah operasi dimulai pada T-3, aliran manfaat bersih tahunan mulai berbalik positif. Titik impas investasi ekonomi sosial (*Social Payback Period*) tercapai pada tahun ke-<strong>{analysis.econ.paybackPeriod !== null ? formatNum(analysis.econ.paybackPeriod, 1) : 'N/A'}</strong>, yang menunjukkan efisiensi pengembalian kemanfaatan sosial jangka menengah yang sangat baik bagi perekonomian daerah.
+                                </p>
+                            </section>
+
+                            {/* Section 6 */}
+                            <section className="page-break">
+                                <h3 className="text-xs font-bold text-slate-900 mb-3 uppercase tracking-wider flex items-center gap-2"><span className="w-0.5 h-3.5 bg-indigo-600 rounded-full"></span>6. Peta Kuadran Pola Investasi Bappeda</h3>
+
+                                <p className="text-xs text-slate-650 mb-4 leading-relaxed text-justify">
+                                    Framework Bappeda (2015) merangkum kebijakan pola pembiayaan non-anggaran daerah ke dalam sembilan kuadran alternatif berdasarkan skala kebutuhan biaya (sumbu vertikal) dan tingkat kelayakan proyek (sumbu horizontal). Peta posisi dinamis proyek Anda adalah sebagai berikut:
+                                </p>
+
+                                {renderMatrixFramework()}
+
+                                <p className="text-xs text-slate-650 mt-4 leading-relaxed text-justify">
+                                    BCA Engine berhasil menempatkan koordinat proyek <strong>{state.projectName}</strong> secara presisi pada posisi sumbu <strong>(X: {analysis.matrix.x}, Y: {analysis.matrix.y})</strong>. Posisi ini merekomendasikan skema <strong>{analysis.financing.scheme}</strong> dengan model <strong>{analysis.financing.model}</strong>. Penempatan ini memberikan panduan strategis bagi Bappeda/BKPMD daerah untuk merancang dokumen penawaran investasi (*Outline Business Case*) yang sesuai guna mempercepat pemenuhan infrastruktur prioritas tanpa membebani kapasitas fiskal APBD murni.
+                                </p>
+                            </section>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col bg-theme-lighthouse text-theme-tealspill font-sans relative overflow-x-hidden">
+                    {/* Glassmorphism Background Blobs - Super Liquid Glass Theme */}
+                    <div className="absolute top-[-5%] left-[-5%] w-[65vw] h-[65vw] rounded-full bg-gradient-to-br from-theme-ace/60 via-theme-cocoon/50 to-theme-ivy/40 blur-[110px] pointer-events-none z-0"></div>
+                    <div className="absolute bottom-[-10%] right-[-10%] w-[75vw] h-[75vw] rounded-full bg-gradient-to-tl from-theme-ivy/50 via-theme-cloud/60 to-theme-ace/40 blur-[130px] pointer-events-none z-0"></div>
+                    <div className="absolute top-[30%] left-[20%] w-[55vw] h-[55vw] rounded-full bg-gradient-to-tr from-theme-tealspill/10 to-theme-ivy/30 blur-[100px] pointer-events-none z-0"></div>
+                    
+                    {/* Top Dynamic Island Navigation */}
+                    <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 no-print w-[95%] md:w-auto max-w-3xl transition-all duration-300">
+                        <nav className="flex items-center justify-between p-2 md:p-2.5 bg-gradient-to-r from-white/60 via-theme-cocoon/40 to-white/60 backdrop-blur-2xl border border-white/80 shadow-[0_8px_32px_rgba(3,36,37,0.15)] rounded-full gap-2 md:gap-6">
+                            {/* Brand / Logo */}
+                            <div className="flex items-center gap-3 pl-2 md:pl-4 pr-3 md:pr-6 border-r border-theme-ivy/20">
+                                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-theme-ivy to-theme-tealspill flex items-center justify-center text-white font-extrabold text-xs shadow-md">
+                                    BE
+                                </div>
+                                <h2 className="hidden sm:block text-xs font-black bg-gradient-to-r from-theme-ivy to-theme-tealspill bg-clip-text text-transparent uppercase tracking-widest">BCA Engine</h2>
+                            </div>
+                            
+                            {/* Links */}
+                            <div className="flex items-center gap-1 md:gap-2 pr-2">
+                                <button onClick={() => setActiveTab('dashboard')} className={`px-4 py-2 md:py-2.5 rounded-full text-[10px] md:text-xs font-bold transition-all ${activeTab === 'dashboard' ? 'bg-gradient-to-r from-theme-ace/40 to-theme-cocoon/60 text-theme-tealspill shadow-sm border border-theme-ace/50 backdrop-blur-md' : 'text-theme-ivy hover:text-theme-tealspill hover:bg-white/40'}`}>
+                                    Dashboard
+                                </button>
+                                <button onClick={() => setActiveTab('input')} className={`px-4 py-2 md:py-2.5 rounded-full text-[10px] md:text-xs font-bold transition-all ${activeTab === 'input' ? 'bg-gradient-to-r from-theme-ace/40 to-theme-cocoon/60 text-theme-tealspill shadow-sm border border-theme-ace/50 backdrop-blur-md' : 'text-theme-ivy hover:text-theme-tealspill hover:bg-white/40'}`}>
+                                    Input Variabel
+                                </button>
+                                <button onClick={() => setActiveTab('report')} className={`px-4 py-2 md:py-2.5 rounded-full text-[10px] md:text-xs font-bold transition-all ${activeTab === 'report' ? 'bg-gradient-to-r from-theme-ace/40 to-theme-cocoon/60 text-theme-tealspill shadow-sm border border-theme-ace/50 backdrop-blur-md' : 'text-theme-ivy hover:text-theme-tealspill hover:bg-white/40'}`}>
+                                    Laporan
+                                </button>
+                            </div>
+                        </nav>
+                    </div>
+
+                    {/* Main Content Area */}
+                    <main className="flex-1 p-6 md:p-8 mt-20 md:mt-24 overflow-y-auto max-w-[1600px] mx-auto w-full relative z-10">
+                        {/* Upper Section (Header Banner) - Liquid Glass */}
+                        <div className="flat-card p-6 bg-white/40 backdrop-blur-xl border border-white/80 mb-6 no-print shadow-[0_8px_30px_rgb(0,0,0,0.08)] rounded-xl relative overflow-hidden">
+                            <div className="absolute inset-0 bg-gradient-to-br from-white/70 via-white/30 to-white/10 pointer-events-none"></div>
+                            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 relative z-10">
+                                <div>
+                                    <h1 className="text-xl font-extrabold tracking-tight flex items-center gap-2">
+                                        <span className="bg-gradient-to-r from-theme-ivy via-theme-tealspill to-theme-ivy bg-clip-text text-transparent drop-shadow-sm">BCA Engine</span>
+                                        <span className="text-sm bg-gradient-to-r from-theme-ivy to-theme-tealspill bg-clip-text text-transparent font-black border-l border-theme-ivy/30 pl-3">Kajian Pola Investasi (Bappeda)</span>
+                                    </h1>
+                                    <p className="text-[11px] text-theme-ivy/90 mt-0.5">Kalkulasi kelayakan finansial & makro-ekonomi proyek terpadu secara mandiri.</p>
+                                </div>
+                                <div className="flex gap-2 w-full lg:w-auto">
+                                    <button onClick={exportToExcel} className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-355 text-slate-700 px-3.5 py-2 rounded text-xs font-semibold transition-all">
+                                        Ekspor Excel
+                                    </button>
+                                    <button onClick={exportToPDF} className="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2 rounded text-xs font-semibold transition-all">
+                                        Cetak PDF
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Configuration Input Fields */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mt-6 pt-5 border-t border-slate-100">
+                                <div className="lg:col-span-2">
+                                    <label className="block text-[10px] font-extrabold text-slate-800 uppercase mb-1 drop-shadow-sm">Nama Proyek / Unit Analisis</label>
+                                    <input type="text" value={state.projectName} onChange={(e) => updateState('projectName', e.target.value)} className="w-full bg-white/80 backdrop-blur-md border border-slate-300 rounded-lg px-3 py-2 text-sm font-black text-slate-900 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm transition-all placeholder-slate-400" />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-extrabold text-slate-800 uppercase mb-1 drop-shadow-sm">Discount Rate (%)</label>
+                                    <input type="number" value={state.discountRate} onChange={(e) => updateState('discountRate', Number(e.target.value))} step="0.1" className="w-full bg-white/80 backdrop-blur-md border border-slate-300 rounded-lg px-3 py-2 text-sm font-black text-slate-900 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm transition-all placeholder-slate-400" />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-extrabold text-slate-800 uppercase mb-1 drop-shadow-sm">Horizon Perencanaan (Thn)</label>
+                                    <input type="number" value={state.projectYears} onChange={(e) => updateState('projectYears', Number(e.target.value))} min="1" max="50" className="w-full bg-white/80 backdrop-blur-md border border-slate-300 rounded-lg px-3 py-2 text-sm font-black text-slate-900 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm transition-all placeholder-slate-400" />
+                                </div>
+                                <div className="flex gap-2">
+                                    <div className="flex-1">
+                                        <label className="block text-[10px] font-extrabold text-slate-800 uppercase mb-1 drop-shadow-sm">Capex Low (M)</label>
+                                        <input type="number" value={state.capexLow} onChange={(e) => updateState('capexLow', Number(e.target.value))} className="w-full bg-white/80 backdrop-blur-md border border-slate-300 rounded-lg px-3 py-2 text-sm font-black text-slate-900 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm transition-all placeholder-slate-400" />
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-[10px] font-extrabold text-slate-800 uppercase mb-1 drop-shadow-sm">Capex High (M)</label>
+                                        <input type="number" value={state.capexHigh} onChange={(e) => updateState('capexHigh', Number(e.target.value))} className="w-full bg-white/80 backdrop-blur-md border border-slate-300 rounded-lg px-3 py-2 text-sm font-black text-slate-900 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm transition-all placeholder-slate-400" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Rendering Content per Tab */}
+                        <div className={activeTab === 'report' ? 'print-only' : 'no-print'}>
+                            {activeTab === 'dashboard' && renderDashboard()}
+
+                            {activeTab === 'input' && (
+                                <div className="space-y-4">
+                                    {/* Secondary Sub-Tabs for Input Tables */}
+                                    <div className="flex gap-2 mb-4 border-b border-slate-200 pb-3 no-print overflow-x-auto custom-scrollbar">
+                                        {[
+                                            { id: 'finCosts', label: 'Biaya Finansial (CAPEX/OPEX)', isCost: true },
+                                            { id: 'finBenefits', label: 'Manfaat Finansial (Revenue)', isCost: false },
+                                            { id: 'econCosts', label: 'Biaya Ekonomi (Disrupsi)', isCost: true },
+                                            { id: 'econBenefits', label: 'Manfaat Ekonomi (Sosial/Lingkungan)', isCost: false }
+                                        ].map(sub => (
+                                            <button
+                                                key={sub.id}
+                                                onClick={() => setActiveInputSubTab(sub.id)}
+                                                className={`px-3.5 py-2 text-xs font-semibold rounded transition-all shrink-0 ${activeInputSubTab === sub.id
+                                                        ? 'bg-gradient-to-r from-theme-ivy to-theme-tealspill text-white shadow-sm'
+                                                        : 'text-theme-ivy hover:text-theme-tealspill hover:bg-white/50'
+                                                    }`}
+                                            >
+                                                {sub.label}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {activeInputSubTab === 'finCosts' && renderTableGrid('finCosts', 'Matriks Biaya Finansial (CAPEX & OPEX)', true)}
+                                    {activeInputSubTab === 'finBenefits' && renderTableGrid('finBenefits', 'Matriks Manfaat Finansial (Revenue Stream)', false)}
+                                    {activeInputSubTab === 'econCosts' && renderTableGrid('econCosts', 'Matriks Biaya Ekonomi (Eksternalitas Negatif)', true)}
+                                    {activeInputSubTab === 'econBenefits' && renderTableGrid('econBenefits', 'Matriks Manfaat Ekonomi (Eksternalitas Positif)', false)}
+                                </div>
+                            )}
+                        </div>
+
+                        {activeTab === 'report' && renderReport()}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
